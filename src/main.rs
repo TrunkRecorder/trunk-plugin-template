@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use trunk_recorder_plugin::{ConcludedCall, Host, Manifest, Outcome, Plugin, Setup, topic};
+use trunk_recorder_plugin::{ConcludedCall, Host, Manifest, Outcome, Plugin, Setup, Topic};
 
 /// The plugin's settings. The recorder draws a form from this (doc comments
 /// become the labels and help text) and passes what the user entered.
@@ -63,7 +63,7 @@ impl Plugin for CallLog {
     fn manifest() -> Manifest {
         Manifest {
             name: "Call log".into(),
-            subscribe: vec![topic::CALL_CONCLUDED.into()],
+            subscribe: vec![Topic::CallConcluded],
             // The plugin settings a system may set again for itself.
             system_overrides: vec!["includeEncrypted".into()],
             // The id, version, description, … come from Cargo.toml.
