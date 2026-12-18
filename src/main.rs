@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use trunk_recorder_plugin::{ConcludedCall, Host, Manifest, Outcome, Plugin, Setup, Topic};
+use trunk_recorder_plugin::{ConcludedCall, Host, Manifest, Plugin, Report, Setup, Topic};
 
 /// The plugin's settings. The recorder draws a form from this (doc comments
 /// become the labels and help text) and passes what the user entered.
@@ -88,19 +88,18 @@ impl Plugin for CallLog {
                 (s.id, (label, s.settings.include_encrypted))
             })
             .collect();
-        host.info(format!("logging calls to {}", path.display()));
+        // `setup.copy` says which copy of the plugin this process is; most plugins needn't care.
+        host.info(format!("{}: logging calls to {}", setup.copy.label, path.display()));
         Ok(CallLog { host, out: BufWriter::new(file), systems })
     }
 
-    fn call_concluded(&mut self, call: ConcludedCall) {
+    fn call_concluded(&mut self, call: ConcludedCall) -> Report {
         // A system is known by its id (`system_id`), which stays when it's renamed; its short name is for showing.
         let Some((label, include_encrypted)) = self.systems.get(&call.call.system_id).cloned() else {
-            self.host.call_result(&call.path, Outcome::Skipped, "unknown system", "");
-            return;
+            return Report::skipped("unknown system");
         };
         if call.call.encrypted && !include_encrypted {
-            self.host.call_result(&call.path, Outcome::Skipped, "encrypted", "");
-            return;
+            return Report::skipped("encrypted");
         }
         let c = &call.call;
         let line = json!({
@@ -113,15 +112,15 @@ impl Plugin for CallLog {
             "units": c.src_list.iter().map(|s| s.src).collect::<Vec<_>>(),
             "wav": call.files.wav,
         });
-        let r = writeln!(self.out, "{line}").and_then(|_| self.out.flush());
-        match r {
-            Ok(()) => self.host.call_result(&call.path, Outcome::Ok, "", ""),
-            Err(e) => self.host.call_result(&call.path, Outcome::Failed, e.to_string(), ""),
+        match writeln!(self.out, "{line}").and_then(|_| self.out.flush()) {
+            Ok(()) => Report::ok(),
+            Err(e) => Report::failed(e.to_string()),
         }
     }
 
     fn shutdown(&mut self, _grace: std::time::Duration) {
         let _ = self.out.flush();
+        self.host.info("stopped");
     }
 }
 
@@ -133,7 +132,7 @@ fn main() {
 mod tests {
     use super::*;
     use serde_json::{Value, json};
-    use trunk_recorder_plugin::{HostMessage, testing};
+    use trunk_recorder_plugin::{HostMessage, Outcome, testing};
 
     #[test]
     fn logs_a_call() {
