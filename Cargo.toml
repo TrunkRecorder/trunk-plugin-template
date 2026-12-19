@@ -11,7 +11,6 @@ authors = ["Your Name <you@example.com>"]
 publish = false
 
 [dependencies]
-# Built on the SDK from the recorder's plugin-copies branch until 0.24.0 is on crates.io.
 trunk-recorder-plugin = "0.24.0"
 # The settings form is drawn from your config structs' JSON Schema. Keep the
 # major version the SDK uses (1).
